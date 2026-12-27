@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { DIRECTOR SUPERVISOR INSTRUCTOR CADET }
+enum Rank {
+  CADET SOLO_CADET OFFICER_I OFFICER_II OFFICER_III
+  SENIOR_OFFICER SENIOR_LEAD_OFFICER SERGEANT FIRST_SERGEANT STAFF_SERGEANT
+}
+enum TraineeStatus { NEW IN_TRAINING AWAITING_TEST PASSED REJECTED GRADUATED }
+enum TestType { THEORETICAL FIELD FINAL }
+enum PromotionStatus { PENDING APPROVED REJECTED }
+
+model User {
+  id String @id @default(cuid())
+  discordId String @unique
+  username String
+  avatar String?
+  role Role @default(CADET)
+  createdAt DateTime @default(now())
+  trainee Trainee?
+  instructor Trainer?
+  auditLogs AuditLog[]
+}
+
+model Trainee {
+  id String @id @default(cuid())
+  cityName String
+  serviceNumber String? @unique
+  rank Rank @default(CADET)
+  status TraineeStatus @default(NEW)
+  notes String?
+  userId String @unique
+  user User @relation(fields: [userId], references: [id])
+  trainerId String?
+  trainer Trainer? @relation(fields: [trainerId], references: [id])
+  tests TestResult[]
+  training TrainingRecord[]
+  promotions Promotion[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Trainer {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id])
+  serviceNumber String?
+  active Boolean @default(true)
+  trainees Trainee[]
+  records TrainingRecord[]
+  appointedAt DateTime @default(now())
+}
+
+model Exam {
+  id String @id @default(cuid())
+  title String
+  type TestType
+  passScore Int
+  durationMinutes Int
+  maxAttempts Int @default(1)
+  active Boolean @default(true)
+  questions Json
+  results TestResult[]
+  createdAt DateTime @default(now())
+}
+
+model TestResult {
+  id String @id @default(cuid())
+  traineeId String
+  trainee Trainee @relation(fields: [traineeId], references: [id])
+  examId String
+  exam Exam @relation(fields: [examId], references: [id])
+  score Float
+  passed Boolean
+  reviewedBy String?
+  createdAt DateTime @default(now())
+}
+
+model TrainingRecord {
+  id String @id @default(cuid())
+  traineeId String
+  trainee Trainee @relation(fields: [traineeId], references: [id])
+  trainerId String
+  trainer Trainer @relation(fields: [trainerId], references: [id])
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  attendance String @default("PRESENT")
+  evaluation String?
+  notes String?
+}
+
+model Promotion {
+  id String @id @default(cuid())
+  traineeId String
+  trainee Trainee @relation(fields: [traineeId], references: [id])
+  fromRank Rank
+  toRank Rank
+  reason String
+  status PromotionStatus @default(PENDING)
+  requestedBy String
+  approvedBy String?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+}
+
+model Notification {
+  id String @id @default(cuid())
+  title String
+  body String
+  targetDiscordId String?
+  read Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  actorId String
+  actor User @relation(fields: [actorId], references: [id])
+  action String
+  entity String
+  entityId String?
+  before Json?
+  after Json?
+  createdAt DateTime @default(now())
+}
